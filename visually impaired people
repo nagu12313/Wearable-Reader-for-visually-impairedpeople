@@ -1,0 +1,68 @@
+import cv2
+import pytesseract
+import pyttsx3
+import RPi.GPIO as GPIO
+from time import sleep
+
+# ---------------- GPIO SETUP ---------------- #
+BUTTON_PIN = 17
+
+GPIO.setmode(GPIO.BCM)
+GPIO.setwarnings(False)
+GPIO.setup(BUTTON_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+
+# ---------------- TTS SETUP ---------------- #
+engine = pyttsx3.init()
+engine.setProperty('rate', 150)
+engine.setProperty('volume', 1.0)
+
+# ---------------- CAMERA SETUP ---------------- #
+cap = cv2.VideoCapture(0)
+
+def capture_and_read():
+    print("Capturing image...")
+
+    ret, frame = cap.read()
+    if not ret:
+        print("Failed to capture image")
+        return
+
+    # Save image
+    image_path = "captured.jpg"
+    cv2.imwrite(image_path, frame)
+
+    print("Image captured. Reading text...")
+
+    # Convert to grayscale
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+    # OCR
+    text = pytesseract.image_to_string(gray)
+
+    print("Detected Text:")
+    print(text)
+
+    # ---------------- TEXT TO SPEECH ---------------- #
+    if text.strip() != "":
+        engine.say(text)
+    else:
+        engine.say("No text detected")
+
+    engine.runAndWait()
+
+# ---------------- MAIN LOOP ---------------- #
+print("Press button to capture image...")
+
+try:
+    while True:
+        if GPIO.input(BUTTON_PIN) == 0:   # Button Pressed
+            capture_and_read()
+            sleep(2)  # debounce delay
+        sleep(0.1)
+
+except KeyboardInterrupt:
+    print("Exiting...")
+
+finally:
+    cap.release()
+    GPIO.cleanup()
